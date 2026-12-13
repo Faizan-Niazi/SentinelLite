@@ -4,7 +4,7 @@ import { hashApiKey } from '../auth/api-key.util';
 import { prisma, resetDb, disconnect } from '../../test/db';
 
 const db = prisma as unknown as PrismaClient;
-const service = new ApplicationsService(prisma);
+const service = new ApplicationsService(prisma, { log: jest.fn() } as any);
 
 beforeEach(resetDb);
 afterAll(disconnect);

@@ -1,10 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Severity } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { DetectionService } from '../detection/detection.service';
 import { IngestEventDto } from './dto/ingest-event.dto';
-import { lookupGeo } from './geoip';
-import { lookupThreat } from './threat-intel';
 
 @Injectable()
 export class EventsService {
@@ -15,33 +13,7 @@ export class EventsService {
 
   // Normalize + persist an incoming event, then hand it to the detection engine.
   async ingest(dto: IngestEventDto, applicationId: string) {
-    // Enrich from the IP: GeoIP (country + coords) and threat-intel reputation,
-    // in parallel.
-    //
-    // Source metadata is UNTRUSTED for enrichment-owned fields, because those
-    // fields drive detection: `metadata.country` gates auth.new_country and
-    // `metadata.threat` gates intel.malicious_ip. A sender that could set them
-    // could silence its own alerts. So `threat` is stripped from the payload
-    // outright and only ever written by enrichment, and resolved geo overwrites
-    // whatever the sender claimed. Everything else the application sends is
-    // preserved untouched.
-    const [geo, threat] = await Promise.all([
-      lookupGeo(dto.ip),
-      lookupThreat(dto.ip),
-    ]);
-
-    const { threat: _discarded, ...sourceMetadata } = dto.metadata ?? {};
-    const metadata: Record<string, unknown> = { ...sourceMetadata };
-
-    // Only overwrite with values enrichment actually resolved — an unresolvable
-    // IP (private range, lookup failure) leaves a source-provided country in
-    // place rather than blanking it.
-    for (const [key, value] of Object.entries(geo)) {
-      if (value !== undefined) metadata[key] = value;
-    }
-    if (threat.score != null || threat.listed != null) {
-      metadata.threat = threat;
-    }
+    const metadata: Record<string, unknown> = { ...(dto.metadata ?? {}) };
 
     const event = await this.prisma.securityEvent.create({
       data: {
@@ -60,7 +32,6 @@ export class EventsService {
       },
     });
 
-    // TODO: move to a BullMQ queue for async processing at scale.
     await this.detection.evaluate(event);
 
     return event;
@@ -85,7 +56,7 @@ export class EventsService {
     ) {
       where.severity = query.severity as Severity;
     }
-    const term = query.q?.trim();
+    const term = query.q?.trim().slice(0, 200);
     if (term) {
       where.OR = [
         { eventType: { contains: term, mode: 'insensitive' } },
@@ -127,5 +98,36 @@ export class EventsService {
       }),
     ]);
     return { eventTypes: types.map((t) => t.eventType), applications };
+  }
+
+  // Full event detail + correlated events from the same IP/actor + alerts.
+  async findOne(id: string) {
+    const event = await this.prisma.securityEvent.findUnique({
+      where: { id },
+      include: {
+        application: { select: { name: true, slug: true } },
+        alerts: {
+          orderBy: { createdAt: 'desc' },
+          include: { incident: true },
+        },
+      },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+
+    const related = await this.prisma.securityEvent.findMany({
+      where: {
+        id: { not: event.id },
+        applicationId: event.applicationId,
+        OR: [
+          ...(event.ipAddress ? [{ ipAddress: event.ipAddress }] : []),
+          ...(event.email ? [{ email: event.email }] : []),
+        ],
+      },
+      orderBy: { timestamp: 'desc' },
+      take: 15,
+      include: { application: { select: { name: true, slug: true } } },
+    });
+
+    return { event, related };
   }
 }

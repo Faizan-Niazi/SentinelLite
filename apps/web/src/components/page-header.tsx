@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export function PageHeader({
   title,
@@ -10,20 +11,24 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+    <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+      <div className="min-w-0">
+        <h1 className="text-[15px] font-semibold leading-tight tracking-tight text-foreground">
+          {title}
+        </h1>
         {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {children && (
+        <div className="flex shrink-0 items-center gap-2">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
 
-// Manual refresh — the dashboard doesn't auto-poll (keeps API/DB usage low on
-// free hosting). Click to refetch; the icon spins while a fetch is in flight.
 export function RefreshButton({
   onClick,
   spinning,
@@ -36,9 +41,12 @@ export function RefreshButton({
       onClick={onClick}
       disabled={spinning}
       title="Refresh"
-      className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60"
+      aria-label="Refresh data"
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 rounded border border-border bg-card px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground disabled:opacity-50',
+      )}
     >
-      <RefreshCw className={`h-3.5 w-3.5 ${spinning ? 'animate-spin' : ''}`} />
+      <RefreshCw className={cn('h-3 w-3', spinning && 'animate-spin')} />
       Refresh
     </button>
   );

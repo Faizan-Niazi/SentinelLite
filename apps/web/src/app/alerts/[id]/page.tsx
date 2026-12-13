@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Clock, ClipboardCheck, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, Clock, ClipboardCheck, CheckCircle2, Siren } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { AlertDetail, AlertDisposition } from '@/lib/types';
+import type { AlertDetail, AlertDisposition, Severity, UserSummary } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { relativeTime } from '@/lib/format';
 import { SeverityBadge, StatusBadge, ApplicationBadge } from '@/components/badges';
@@ -19,6 +20,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 
 const HIGH_RISK_COUNTRIES = ['Russia', 'North Korea', 'Iran', 'Nigeria'];
 
@@ -38,9 +40,19 @@ const DISPOSITIONS: { value: AlertDisposition; tone: string }[] = [
 
 export default function AlertDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
+  const router = useRouter();
   const qc = useQueryClient();
   const [triageOpen, setTriageOpen] = useState(false);
+  const [escalationOpen, setEscalationOpen] = useState(false);
+  const [escalationTitle, setEscalationTitle] = useState('');
+  const [escalationPriority, setEscalationPriority] = useState<Severity>('MEDIUM');
   const [comment, setComment] = useState('');
+
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<UserSummary>('/auth/me'),
+  });
+  const canEdit = me?.role === 'ADMIN' || me?.role === 'ANALYST';
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['alert', id],
@@ -72,18 +84,41 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
     },
   });
 
+  const escalate = useMutation({
+    mutationFn: () =>
+      api('/incidents', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: escalationTitle.trim() || data?.title || 'Escalated Alert',
+          description: data?.description ?? undefined,
+          priority: escalationPriority,
+          alertIds: [id],
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['alert', id] });
+      qc.invalidateQueries({ queryKey: ['incidents'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      setEscalationOpen(false);
+      router.push('/incidents');
+    },
+  });
+
+  const openEscalation = () => {
+    setEscalationTitle(data?.title ?? 'Escalated Alert');
+    setEscalationPriority(data?.severity ?? 'MEDIUM');
+    setEscalationOpen(true);
+  };
+
   if (isLoading) return <Skeleton className="h-[70vh] w-full" />;
   if (isError || !data)
     return <p className="text-sm text-severity-critical">Alert not found.</p>;
 
   const ev = data.event;
   const meta = (ev?.metadata ?? {}) as Record<string, any>;
-  const country = meta.country as string | undefined;
-  const place = [meta.city, country].filter(Boolean).join(', ');
-  const threat = meta.threat as
-    | { score?: number; listed?: boolean; source?: string }
-    | undefined;
-  const flagged = !!threat && (threat.listed || (threat.score ?? 0) > 0);
+  const country: string | undefined = undefined;
+  const place = '';
+  const flagged = false;
 
   return (
     <div className="space-y-5">
@@ -112,15 +147,29 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
             </span>
           </div>
         </div>
-        <Button onClick={() => setTriageOpen(true)}>
-          <ClipboardCheck className="h-4 w-4" />
-          Triage &amp; Notes
-          {data.comments.length > 0 && (
-            <span className="ml-1 rounded-full bg-primary-foreground/20 px-1.5 text-xs">
-              {data.comments.length}
-            </span>
-          )}
-        </Button>
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            {!data.incidentId && (
+              <Button
+                variant="outline"
+                onClick={openEscalation}
+                disabled={escalate.isPending}
+              >
+                <Siren className="h-4 w-4" />
+                {escalate.isPending ? 'Escalating…' : 'Escalate to Incident'}
+              </Button>
+            )}
+            <Button onClick={() => setTriageOpen(true)}>
+              <ClipboardCheck className="h-4 w-4" />
+              Triage &amp; Notes
+              {data.comments.length > 0 && (
+                <span className="ml-1 border border-primary-foreground/20 px-1.5 text-xs">
+                  {data.comments.length}
+                </span>
+              )}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Summary */}
@@ -138,7 +187,7 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
                   <span
                     key={t.label}
                     className={cn(
-                      'rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
+                      'border px-2.5 py-1 text-xs font-medium ring-0',
                       t.tone,
                     )}
                   >
@@ -187,21 +236,7 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
                   label="Source IP"
                   value={
                     ev.ipAddress ? (
-                      <span className="inline-flex items-center gap-2 font-mono text-xs">
-                        {ev.ipAddress}
-                        {flagged && (
-                          <span
-                            className={cn(
-                              'rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
-                              (threat!.score ?? 0) >= 80 || threat!.listed
-                                ? 'bg-severity-critical/15 text-severity-critical'
-                                : 'bg-severity-high/15 text-severity-high',
-                            )}
-                          >
-                            threat {threat!.score ?? 0}/100
-                          </span>
-                        )}
-                      </span>
+                      <span className="font-mono text-xs">{ev.ipAddress}</span>
                     ) : undefined
                   }
                 />
@@ -262,9 +297,54 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
         </Card>
       </div>
 
+      {/* Escalation Review modal */}
+      <Dialog open={escalationOpen} onOpenChange={setEscalationOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Escalate to Incident</DialogTitle>
+            <DialogDescription>Review the incident title and priority before creating the case.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="escalation-title" className="text-xs font-medium text-muted-foreground">Incident title</label>
+              <Input
+                id="escalation-title"
+                value={escalationTitle}
+                onChange={(event) => setEscalationTitle(event.target.value.slice(0, 255))}
+                maxLength={255}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="escalation-priority" className="text-xs font-medium text-muted-foreground">Priority</label>
+              <select
+                id="escalation-priority"
+                value={escalationPriority}
+                onChange={(event) => setEscalationPriority(event.target.value as Severity)}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEscalationOpen(false)}>Cancel</Button>
+              <Button
+                type="button"
+                disabled={escalate.isPending || escalationTitle.trim().length < 2}
+                onClick={() => escalate.mutate()}
+              >
+                {escalate.isPending ? 'Creating…' : 'Create Incident'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Triage & Notes modal */}
       <Dialog open={triageOpen} onOpenChange={setTriageOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6">
           <DialogHeader>
             <DialogTitle>Triage &amp; Notes</DialogTitle>
             <DialogDescription>{data.title}</DialogDescription>
@@ -298,7 +378,7 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
 
           <div className="space-y-2">
             <SectionLabel>Classification</SectionLabel>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DISPOSITIONS.map((d) => (
                 <button
                   key={d.value}
@@ -329,7 +409,7 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
                 data.comments.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-md border border-border bg-background p-2.5"
+                    className="border-b border-border py-3 last:border-b-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-xs font-medium">
@@ -346,10 +426,15 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
             </div>
             <textarea
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onChange={(e) => setComment(e.target.value.slice(0, 4000))}
               placeholder="Add a comment…"
+              maxLength={4000}
+              aria-label="Alert comment"
               className="min-h-[64px] w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
+            <div className="text-right text-[10px] tabular-nums text-muted-foreground">
+              {comment.length}/4000
+            </div>
             <Button
               className="w-full"
               size="sm"
@@ -359,6 +444,13 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
               {addComment.isPending ? 'Posting…' : 'Post comment'}
             </Button>
           </div>
+
+          {patch.isSuccess && (
+            <p role="status" className="text-xs text-emerald-700">Triage updated.</p>
+          )}
+          {patch.isError && (
+            <p role="alert" className="text-xs text-severity-critical">Failed to update triage.</p>
+          )}
         </DialogContent>
       </Dialog>
     </div>
@@ -371,11 +463,9 @@ function summarize(data: AlertDetail, place: string): string {
   const ev = data.event;
   if (data.description) return data.description;
   if (ev)
-    return `A ${ev.eventType} event${
-      ev.email ? ` for ${ev.email}` : ''
-    }${ev.ipAddress ? ` from ${ev.ipAddress}` : ''}${
-      place ? ` (${place})` : ''
-    } matched the ${data.ruleId ?? 'detection'} rule.`;
+    return `A ${ev.eventType} event${ev.email ? ` for ${ev.email}` : ''
+      }${ev.ipAddress ? ` from ${ev.ipAddress}` : ''}${place ? ` (${place})` : ''
+      } matched the ${data.ruleId ?? 'detection'} rule.`;
   return 'A detection rule matched recent event activity.';
 }
 
@@ -454,7 +544,7 @@ function Fact({
 
 function DispositionBadge({ value }: { value: AlertDisposition }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+    <span className="inline-flex min-h-6 items-center border border-primary/20 bg-primary/10 px-2 font-mono text-[10px] font-medium text-primary">
       {DISPOSITION_LABEL[value]}
     </span>
   );

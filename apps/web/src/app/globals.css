@@ -2,74 +2,124 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Dark-only SOC console. Tokens follow the shadcn/ui variable contract so the
-   ui/* primitives theme correctly; the palette is a deep slate/navy. */
-:root,
-.dark {
-  color-scheme: dark;
-  --background: 222 44% 5%;
-  --foreground: 210 40% 96%;
+:root {
+  color-scheme: light;
 
-  --card: 222 30% 8%;
-  --card-foreground: 210 40% 96%;
+  /* Surfaces */
+  --background:   216 20% 97%;   /* #f4f5f7 — cool blue-tinted white */
+  --foreground:   220 20% 10%;   /* #151921 — near-black cool */
 
-  --popover: 222 32% 9%;
-  --popover-foreground: 210 40% 96%;
+  --card:         0 0% 100%;     /* pure white cards float off bg */
+  --card-foreground: 220 20% 10%;
 
-  --primary: 217 91% 60%;
-  --primary-foreground: 210 40% 98%;
+  --popover:      0 0% 100%;
+  --popover-foreground: 220 20% 10%;
 
-  --secondary: 217 22% 15%;
-  --secondary-foreground: 210 40% 96%;
+  --primary:      221 85% 46%;   /* #1a56db — deeper, more confident blue */
+  --primary-foreground: 0 0% 100%;
 
-  --muted: 217 22% 13%;
-  --muted-foreground: 218 14% 60%;
+  --secondary:    216 16% 94%;
+  --secondary-foreground: 220 15% 20%;
 
-  --accent: 217 24% 17%;
-  --accent-foreground: 210 40% 98%;
+  --muted:        216 16% 94%;
+  --muted-foreground: 220 10% 48%;  /* cool gray, not warm */
 
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 210 40% 98%;
+  --accent:       216 16% 92%;
+  --accent-foreground: 220 15% 20%;
 
-  --border: 216 26% 15%;
-  --input: 216 26% 16%;
-  --ring: 217 91% 60%;
+  --destructive:  0 72% 48%;
+  --destructive-foreground: 0 0% 100%;
 
-  --radius: 0.5rem;
+  --border:       220 14% 88%;   /* cool border */
+  --input:        220 14% 86%;
+  --ring:         221 85% 46%;
+
+  --radius: 0.375rem;            /* 6px — tighter than default */
 }
 
-* {
+/* ── Reset ──────────────────────────────── */
+*, *::before, *::after {
   border-color: hsl(var(--border));
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  font-feature-settings: 'cv11', 'ss01';
 }
 
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   font-feature-settings: 'cv11', 'ss01';
+  line-height: 1.5;
 }
 
-/* Chrome autofill paints inputs white in a dark theme — force our surface. */
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-textarea:-webkit-autofill,
-select:-webkit-autofill {
-  -webkit-text-fill-color: hsl(var(--foreground));
-  -webkit-box-shadow: 0 0 0 1000px hsl(var(--background)) inset;
-  caret-color: hsl(var(--foreground));
-  transition: background-color 9999s ease-in-out 0s;
+/* ── Focus ───────────────────────────────── */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
-/* Thin, recessive scrollbars for the console feel. */
+/* ── Selection ───────────────────────────── */
+::selection {
+  background: hsl(var(--primary) / 0.12);
+}
+
+/* ── Tap highlight ───────────────────────── */
+button, a, input, select, textarea, [role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+/* ── Scrollbar ───────────────────────────── */
+[data-table-scroll] {
+  scrollbar-gutter: stable;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
-  border-radius: 9999px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 999px;
+}
+
+/* ── Utility ─────────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ── Mobile ──────────────────────────────── */
+@media (max-width: 767px) {
+  [data-dialog-content], [role='dialog'] {
+    max-height: 92dvh;
+  }
+}
+
+/* ── Reduced motion ──────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

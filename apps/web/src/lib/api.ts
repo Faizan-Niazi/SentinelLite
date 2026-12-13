@@ -49,15 +49,23 @@ export async function login(
   email: string,
   password: string,
 ): Promise<AuthUser> {
-  const res = await fetch(`${BASE}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  if (!res.ok) throw new Error('Invalid email or password');
-  const data = (await res.json()) as { token: string; user: AuthUser };
-  setToken(data.token);
-  return data.user;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10_000);
+
+  try {
+    const res = await fetch(`${BASE}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error('Invalid email or password');
+    const data = (await res.json()) as { token: string; user: AuthUser };
+    setToken(data.token);
+    return data.user;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 export function logout() {

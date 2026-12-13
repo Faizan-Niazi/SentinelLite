@@ -1,0 +1,27 @@
+# SentinelLite Design Tokens (Clean Light Mode - Mercury / Fingerprint / Refero)
+theme: light-only
+surface:
+  background: hsl(0 0% 98%)      # bg-background (#fafafa)
+  card: hsl(0 0% 100%)           # bg-card (#ffffff)
+  popover: hsl(0 0% 100%)        # bg-popover (#ffffff)
+  muted: hsl(240 5% 96%)         # bg-muted (#f4f4f5)
+  accent: hsl(240 5% 95%)        # bg-accent
+  border: hsl(240 6% 90%)        # border-border (#e4e4e7)
+  input: hsl(240 6% 88%)         # border-input
+brand:
+  primary: hsl(221 83% 53%)      # text-primary / bg-primary (#2563eb)
+  foreground: hsl(240 10% 4%)    # text-foreground (#09090b)
+  muted_fg: hsl(240 4% 46%)      # text-muted-foreground (#71717a)
+severity:
+  low: "#2563eb"                 # severity-low
+  medium: "#d97706"              # severity-medium
+  high: "#ea580c"                # severity-high
+  critical: "#dc2626"            # severity-critical
+typography:
+  sans: var(--font-sans)         # Inter
+  mono: var(--font-mono)         # JetBrains Mono
+  numbers: tabular-nums
+radius:
+  lg: 0.5rem
+  md: calc(0.5rem - 2px)
+  sm: calc(0.5rem - 4px)

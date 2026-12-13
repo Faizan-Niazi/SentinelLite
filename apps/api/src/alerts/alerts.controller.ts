@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -22,8 +23,14 @@ export class AlertsController {
   constructor(private readonly alerts: AlertsService) {}
 
   @Get()
-  findAll() {
-    return this.alerts.findAll();
+  findAll(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('q') q?: string,
+    @Query('severity') severity?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.alerts.findAll({ page, pageSize, q, severity, status });
   }
 
   @Get(':id')
@@ -35,8 +42,13 @@ export class AlertsController {
   // the dashboard read-only.
   @Patch(':id')
   @Roles('ADMIN', 'ANALYST')
-  update(@Param('id') id: string, @Body() dto: UpdateAlertDto) {
-    return this.alerts.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAlertDto,
+    @Req() req: Request,
+  ) {
+    const actorEmail = (req as any).user?.email ?? 'unknown';
+    return this.alerts.update(id, dto, actorEmail);
   }
 
   // Analyst adds a comment; the author is taken from the JWT.

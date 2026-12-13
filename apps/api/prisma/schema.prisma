@@ -8,10 +8,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  // Pooled (DATABASE_URL) for runtime; direct (DIRECT_URL) for migrations.
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // ── Enums ──────────────────────────────────────────────────
@@ -107,6 +105,7 @@ model SecurityEvent {
   @@index([timestamp]) // paginated event list orders by timestamp with no filter
   @@index([applicationId, timestamp])
   @@index([eventType, timestamp])
+  @@index([applicationId, eventType, ipAddress, timestamp])
   @@index([ipAddress])
   @@index([userId])
   @@index([email])
@@ -130,6 +129,7 @@ model Alert {
   comments AlertComment[]
 
   @@index([severity, status])
+  @@index([ruleId, status])
   @@index([createdAt])
   @@map("alerts")
 }
@@ -157,11 +157,54 @@ model Incident {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  assignee User?   @relation(fields: [assignedTo], references: [id])
+  assignee User?             @relation(fields: [assignedTo], references: [id])
   alerts   Alert[]
+  comments IncidentComment[]
 
   @@index([status, priority])
   @@map("incidents")
+}
+
+model IncidentComment {
+  id         String   @id @default(cuid())
+  incidentId String
+  author     String
+  body       String
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+  @@map("incident_comments")
+}
+
+model DetectionRule {
+  id            String   @id @default(cuid())
+  name          String
+  eventType     String
+  threshold     Int      @default(5)
+  windowSeconds Int      @default(300)
+  severity      Severity @default(HIGH)
+  enabled       Boolean  @default(true)
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([eventType, enabled])
+  @@map("detection_rules")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String
+  action     String
+  targetType String
+  targetId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model User {

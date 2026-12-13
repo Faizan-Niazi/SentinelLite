@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Search, ShieldAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { EventFacets, Paginated, SecurityEvent, Severity } from '@/lib/types';
 import { relativeTime } from '@/lib/format';
@@ -12,34 +13,19 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
+import {
+  Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle,
+} from '@/components/ui/drawer';
 
 const SEVERITIES: Severity[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const ALL = '__all__';
-
-const SEVERITY_ACCENT: Record<Severity, string> = {
-  LOW: 'border-l-severity-low',
-  MEDIUM: 'border-l-severity-medium',
-  HIGH: 'border-l-severity-high',
-  CRITICAL: 'border-l-severity-critical',
-};
-
 const PAGE_SIZE = 25;
 
-// Debounce the free-text search so typing doesn't fire a request per keystroke.
 function useDebounced<T>(value: T, ms = 300): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -49,29 +35,45 @@ function useDebounced<T>(value: T, ms = 300): T {
   return debounced;
 }
 
+const FAILURE_RE = /(FAILED|DENIED|INVALID|LOCKED|SUSPICIOUS|ERROR|RATE_LIMIT|BLOCKED)/;
+
+function Outcome({ event, code }: { event: string; code: number | null }) {
+  if (code != null) {
+    const cls =
+      code >= 500 ? 'text-severity-critical' :
+      code >= 400 ? 'text-severity-medium' :
+      'text-emerald-600';
+    return <span className={`font-mono text-[11px] ${cls}`}>{code}</span>;
+  }
+  const fail = FAILURE_RE.test(event.toUpperCase());
+  return (
+    <span className={`font-mono text-[10px] font-medium ${fail ? 'text-severity-medium' : 'text-emerald-600'}`}>
+      {fail ? 'FAIL' : 'OK'}
+    </span>
+  );
+}
+
 export default function EventsPage() {
-  const [q, setQ] = useState('');
-  const [app, setApp] = useState(ALL);
+  const [q, setQ]               = useState('');
+  const [app, setApp]           = useState(ALL);
   const [severity, setSeverity] = useState(ALL);
   const [eventType, setEventType] = useState(ALL);
-  const [page, setPage] = useState(1);
-  const dq = useDebounced(q.trim());
+  const [page, setPage]         = useState(1);
+  const [selected, setSelected] = useState<SecurityEvent | null>(null);
+  const dq = useDebounced(q.trim().slice(0, 200));
 
-  // Any filter change restarts from page 1.
-  useEffect(() => {
-    setPage(1);
-  }, [dq, app, severity, eventType]);
+  useEffect(() => { setPage(1); }, [dq, app, severity, eventType]);
 
   const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-  if (dq) params.set('q', dq);
-  if (app !== ALL) params.set('application', app);
-  if (severity !== ALL) params.set('severity', severity);
+  if (dq)         params.set('q', dq);
+  if (app !== ALL)       params.set('application', app);
+  if (severity !== ALL)  params.set('severity', severity);
   if (eventType !== ALL) params.set('eventType', eventType);
 
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['events', page, dq, app, severity, eventType],
     queryFn: () => api<Paginated<SecurityEvent>>(`/events?${params}`),
-    placeholderData: keepPreviousData, // keep the table stable while a page loads
+    placeholderData: keepPreviousData,
   });
 
   const { data: facets } = useQuery({
@@ -79,291 +81,211 @@ export default function EventsPage() {
     queryFn: () => api<EventFacets>('/events/facets'),
   });
 
-  const rows = data?.items ?? [];
-  const total = data?.total ?? 0;
+  const rows       = data?.items ?? [];
+  const total      = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  // The page the visible rows belong to — with keepPreviousData the previous
-  // page stays on screen while the next one loads, so the counter must follow
-  // the data, not the just-requested page.
-  const shownPage = data?.page ?? page;
+  const shownPage  = data?.page ?? page;
+  const hasFilters = q || app !== ALL || severity !== ALL || eventType !== ALL;
 
-  // Clamp if a refetch shrinks the result set below the current page.
   useEffect(() => {
     if (data && page > totalPages) setPage(totalPages);
   }, [data, page, totalPages]);
 
-  const hasFilters = q || app !== ALL || severity !== ALL || eventType !== ALL;
-
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Events"
-        description="Security event stream across all sources."
-      >
+    <div className="space-y-4">
+      <PageHeader title="Events" description="Security event stream across all sources.">
         <RefreshButton spinning={isFetching} onClick={() => refetch()} />
       </PageHeader>
 
-      {/* Filters */}
+      {/* Filter bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => setQ(e.target.value.slice(0, 200))}
             placeholder="Search event, email, IP…"
-            className="pl-9"
+            className="h-8 pl-8 text-[13px]"
+            maxLength={200}
           />
         </div>
-        <FilterSelect
-          value={app}
-          onChange={setApp}
-          placeholder="All applications"
-          options={(facets?.applications ?? []).map((a) => ({
-            value: a.slug,
-            label: a.name,
-          }))}
-        />
-        <FilterSelect
-          value={severity}
-          onChange={setSeverity}
-          placeholder="All severities"
-          options={SEVERITIES.map((s) => ({ value: s, label: s }))}
-        />
-        <FilterSelect
-          value={eventType}
-          onChange={setEventType}
-          placeholder="All events"
-          options={(facets?.eventTypes ?? []).map((t) => ({ value: t, label: t }))}
-        />
+        <FSel value={app}       onChange={setApp}       placeholder="All applications" options={(facets?.applications ?? []).map(a => ({ value: a.slug, label: a.name }))} />
+        <FSel value={severity}  onChange={setSeverity}  placeholder="All severities"  options={SEVERITIES.map(s => ({ value: s, label: s }))} />
+        <FSel value={eventType} onChange={setEventType} placeholder="All events"      options={(facets?.eventTypes ?? []).map(t => ({ value: t, label: t }))} />
         {hasFilters && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setQ('');
-              setApp(ALL);
-              setSeverity(ALL);
-              setEventType(ALL);
-            }}
-          >
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-[12px]"
+            onClick={() => { setQ(''); setApp(ALL); setSeverity(ALL); setEventType(ALL); }}>
             Clear
           </Button>
         )}
       </div>
 
-      <div className="text-xs text-muted-foreground">
-        {isLoading
-          ? 'Loading…'
-          : total === 0
-            ? '0 events'
-            : `Showing ${(shownPage - 1) * PAGE_SIZE + 1}–${
-                (shownPage - 1) * PAGE_SIZE + rows.length
-              } of ${total} event${total === 1 ? '' : 's'}`}
+      {/* Count + error */}
+      <div className="flex items-center justify-between">
+        <span className="text-[12px] text-muted-foreground">
+          {isLoading ? 'Loading…' : isFetching ? (
+            <span className="text-primary">Updating…</span>
+          ) : total === 0 ? '0 events' : (
+            `${(shownPage - 1) * PAGE_SIZE + 1}–${(shownPage - 1) * PAGE_SIZE + rows.length} of ${total.toLocaleString()}`
+          )}
+        </span>
+        {isError && (
+          <span className="flex items-center gap-2 text-[12px] text-severity-critical">
+            Failed to load.
+            <Button size="sm" variant="outline" onClick={() => refetch()} className="h-7 text-[11px]">Retry</Button>
+          </span>
+        )}
       </div>
 
-      {isError && (
-        <p className="text-sm text-severity-critical">Failed to load events.</p>
-      )}
-
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Time</TableHead>
-              <TableHead>Severity</TableHead>
-              <TableHead>Event</TableHead>
-              <TableHead>Actor</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead>Outcome</TableHead>
+            <TableRow className="border-b border-border hover:bg-transparent">
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Time</TableHead>
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Sev</TableHead>
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Event</TableHead>
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Actor</TableHead>
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">IP</TableHead>
+              <TableHead className="h-8 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Result</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <Empty text="Loading events…" />
+              <EmptyRow text="Loading…" />
             ) : rows.length === 0 ? (
-              <Empty
-                text={
-                  hasFilters
-                    ? 'No events match these filters.'
-                    : 'No events yet. Connect a source to start streaming.'
-                }
-              />
+              <EmptyRow text={hasFilters ? 'No events match.' : 'No events yet.'} />
             ) : (
-              rows.map((e) => <Row key={e.id} e={e} />)
+              rows.map((e, i) => (
+                <TableRow
+                  key={e.id}
+                  onClick={() => setSelected(e)}
+                  onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSelected(e); }}}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Inspect event ${e.eventType}`}
+                  className={`cursor-pointer border-b border-border/50 transition-colors hover:bg-accent ${i % 2 === 1 ? 'bg-muted/30' : ''}`}
+                >
+                  <TableCell className="py-2 font-mono text-[11px] text-muted-foreground" title={new Date(e.timestamp).toLocaleString()}>
+                    {relativeTime(e.timestamp)}
+                  </TableCell>
+                  <TableCell className="py-2"><SeverityBadge severity={e.severity} /></TableCell>
+                  <TableCell className="py-2">
+                    <div className="font-mono text-[12px] font-medium text-foreground">{e.eventType}</div>
+                    {e.application && (
+                      <div className="mt-0.5">
+                        <ApplicationBadge name={e.application.name} slug={e.application.slug} />
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-2 text-[12px] text-muted-foreground">
+                    {e.email ?? e.userId ?? '—'}
+                  </TableCell>
+                  <TableCell className="py-2 font-mono text-[11px] text-muted-foreground">
+                    {e.ipAddress ?? '—'}
+                  </TableCell>
+                  <TableCell className="py-2">
+                    <Outcome event={e.eventType} code={e.statusCode} />
+                  </TableCell>
+                </TableRow>
+              ))
             )}
           </TableBody>
         </Table>
       </Card>
 
+      {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || isFetching}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            <ChevronLeft className="mr-1 h-4 w-4" />
-            Previous
-          </Button>
-          <span className="px-1 text-xs tabular-nums text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || isFetching}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-            <ChevronRight className="ml-1 h-4 w-4" />
-          </Button>
+        <div className="flex items-center justify-between text-[12px] text-muted-foreground">
+          <span className="font-mono tabular-nums">{page} / {totalPages}</span>
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="sm" className="h-7 text-[11px]"
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage(p => Math.max(1, p - 1))}>
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-[11px]"
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       )}
+
+      {/* Inspector drawer */}
+      <Drawer open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DrawerContent className="w-full max-w-xl p-5 sm:p-6">
+          {selected && (
+            <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto">
+              <DrawerHeader className="p-0">
+                <div className="flex items-center gap-2">
+                  <SeverityBadge severity={selected.severity} />
+                  {selected.application && (
+                    <ApplicationBadge name={selected.application.name} slug={selected.application.slug} />
+                  )}
+                </div>
+                <DrawerTitle className="mt-2 font-mono text-[14px] font-semibold">
+                  {selected.eventType}
+                </DrawerTitle>
+                <DrawerDescription className="font-mono text-[11px]">
+                  {new Date(selected.timestamp).toLocaleString()} · {selected.id}
+                </DrawerDescription>
+              </DrawerHeader>
+
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-border py-4 text-[12px]">
+                {[
+                  ['IP Address',  selected.ipAddress],
+                  ['Actor',       selected.email ?? selected.userId],
+                  ['Endpoint',    selected.endpoint ? `${selected.method ?? ''} ${selected.endpoint}`.trim() : null],
+                  ['HTTP Status', selected.statusCode != null ? String(selected.statusCode) : null],
+                ].map(([label, value]) => value ? (
+                  <div key={label as string}>
+                    <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 font-mono font-medium text-foreground">{value}</dd>
+                  </div>
+                ) : null)}
+              </dl>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Raw payload</span>
+                  <Link href={`/events/${selected.id}`} className="text-[11px] font-medium text-primary hover:underline">
+                    Full timeline →
+                  </Link>
+                </div>
+                <pre className="max-h-72 overflow-auto rounded border border-border bg-muted/40 p-3 font-mono text-[10px] leading-relaxed">
+                  {JSON.stringify(selected, null, 2)}
+                </pre>
+              </div>
+            </div>
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
 
-function Row({ e }: { e: SecurityEvent }) {
-  const meta = (e.metadata ?? {}) as Record<string, any>;
-  const place = [meta.city, meta.country].filter(Boolean).join(', ');
-  return (
-    <TableRow className={`border-l-2 ${SEVERITY_ACCENT[e.severity]}`}>
-      <TableCell
-        className="whitespace-nowrap text-muted-foreground"
-        title={new Date(e.timestamp).toLocaleString()}
-      >
-        {relativeTime(e.timestamp)}
-      </TableCell>
-      <TableCell>
-        <SeverityBadge severity={e.severity} />
-      </TableCell>
-      <TableCell>
-        <div className="font-medium">{e.eventType}</div>
-        {e.application && (
-          <div className="mt-1">
-            <ApplicationBadge
-              name={e.application.name}
-              slug={e.application.slug}
-            />
-          </div>
-        )}
-      </TableCell>
-      <TableCell className="text-muted-foreground">
-        {e.email ?? e.userId ?? '—'}
-      </TableCell>
-      <TableCell>
-        {e.ipAddress ? (
-          <>
-            <div className="flex items-center gap-1.5 font-mono text-xs">
-              {e.ipAddress}
-              <ThreatBadge metadata={e.metadata} />
-            </div>
-            {place && (
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
-                {place}
-              </div>
-            )}
-          </>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
-      </TableCell>
-      <TableCell>
-        <EventStatus event={e.eventType} code={e.statusCode} />
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function FilterSelect({
-  value,
-  onChange,
-  placeholder,
-  options,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  options: { value: string; label: string }[];
+function FSel({ value, onChange, placeholder, options }: {
+  value: string; onChange: (v: string) => void;
+  placeholder: string; options: { value: string; label: string }[];
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-[170px]">
+      <SelectTrigger className="h-8 w-full text-[12px] sm:w-[160px]">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL}>{placeholder}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
+        {options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
   );
 }
 
-const FAILURE_EVENT = /(FAILED|DENIED|INVALID|LOCKED|SUSPICIOUS|ERROR|RATE_LIMIT|BLOCKED)/;
-
-// Meaningful outcome for every event: HTTP code when present, else a
-// Failed/OK derived from the event type (non-HTTP events have no code).
-function EventStatus({ event, code }: { event: string; code: number | null }) {
-  if (code != null) {
-    const color =
-      code >= 500
-        ? 'text-severity-critical'
-        : code >= 400
-          ? 'text-severity-medium'
-          : 'text-emerald-400';
-    return <span className={`font-mono text-xs ${color}`}>{code}</span>;
-  }
-  const failed = FAILURE_EVENT.test(event.toUpperCase());
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-        failed
-          ? 'bg-severity-medium/15 text-severity-medium'
-          : 'bg-emerald-500/15 text-emerald-400'
-      }`}
-    >
-      {failed ? 'Failed' : 'OK'}
-    </span>
-  );
-}
-
-// IP reputation badge from threat-intel enrichment; only shown when flagged.
-function ThreatBadge({ metadata }: { metadata?: Record<string, unknown> | null }) {
-  const threat = (metadata as any)?.threat as
-    | { score?: number; listed?: boolean }
-    | undefined;
-  if (!threat) return null;
-  const score = threat.score ?? 0;
-  if (!threat.listed && score < 1) return null;
-
-  const tone =
-    score >= 80 || threat.listed
-      ? 'bg-severity-critical/15 text-severity-critical'
-      : score >= 25
-        ? 'bg-severity-high/15 text-severity-high'
-        : 'bg-severity-medium/15 text-severity-medium';
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}
-      title={`Threat score ${score}/100${threat.listed ? ' · blocklisted' : ''}`}
-    >
-      <ShieldAlert className="h-3 w-3" />
-      {score}
-    </span>
-  );
-}
-
-function Empty({ text }: { text: string }) {
+function EmptyRow({ text }: { text: string }) {
   return (
     <TableRow className="hover:bg-transparent">
-      <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-        {text}
-      </TableCell>
+      <TableCell colSpan={6} className="py-12 text-center text-[13px] text-muted-foreground">{text}</TableCell>
     </TableRow>
   );
 }

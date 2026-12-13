@@ -1,6 +1,6 @@
 'use client';
 
-import { EChart, CHART_PALETTE, CHART_INK, CHART_SURFACE } from './base';
+import { EChart, CHART_PALETTE, CHART_INK, CHART_SURFACE, CHART_TEXT } from './base';
 
 export function AlertTypesDonut({
   data,
@@ -22,8 +22,8 @@ export function AlertTypesDonut({
     tooltip: {
       trigger: 'item',
       backgroundColor: CHART_SURFACE,
-      borderColor: 'rgba(139,147,167,0.2)',
-      textStyle: { color: '#e5e7eb' },
+      borderColor: 'rgba(9,9,11,0.1)',
+      textStyle: { color: CHART_TEXT },
       formatter: '{b}: {c} ({d}%)',
     },
     legend: {
@@ -39,7 +39,7 @@ export function AlertTypesDonut({
       subtext: 'Total events',
       left: 'center',
       top: '30%',
-      textStyle: { color: '#e5e7eb', fontSize: 24, fontWeight: 600 },
+      textStyle: { color: CHART_TEXT, fontSize: 24, fontWeight: 600 },
       subtextStyle: { color: CHART_INK, fontSize: 11 },
     },
     series: [

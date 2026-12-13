@@ -21,6 +21,8 @@ export class OverviewService {
       recentAlerts,
       alertsBySeverity,
       openBySeverity,
+      openIncidents,
+      topIpRows,
     ] = await Promise.all([
       this.prisma.securityEvent.count(),
       this.prisma.securityEvent.count({ where: { createdAt: { gte: since24h } } }),
@@ -36,6 +38,16 @@ export class OverviewService {
         by: ['severity'],
         where: { status: 'OPEN' },
         _count: { _all: true },
+      }),
+      this.prisma.incident.count({
+        where: { status: { in: ['OPEN', 'INVESTIGATING'] } },
+      }),
+      this.prisma.securityEvent.groupBy({
+        by: ['ipAddress'],
+        where: { ipAddress: { not: null } },
+        _count: { _all: true },
+        orderBy: { _count: { ipAddress: 'desc' } },
+        take: 5,
       }),
     ]);
 
@@ -55,6 +67,7 @@ export class OverviewService {
         failedLogins24h,
         applications,
         incidents,
+        openIncidents,
         users,
       },
       alerts: {
@@ -68,9 +81,11 @@ export class OverviewService {
         mediumOpen: open.MEDIUM,
       },
       recentAlerts,
+      topIps: topIpRows
+        .filter((r) => r.ipAddress)
+        .map((r) => ({ ip: r.ipAddress as string, count: r._count._all })),
       eventTypes: await this.eventTypes(),
       logSources: await this.logSources(since24h),
-      geo: await this.geo(),
     };
   }
 
@@ -127,35 +142,5 @@ export class OverviewService {
     });
 
     return { hours, series };
-  }
-
-  // Event counts grouped by country (with coordinates) from event metadata,
-  // for the map. Coords come from GeoIP enrichment at ingestion.
-  private async geo() {
-    const rows = await this.prisma.securityEvent.findMany({
-      select: { metadata: true },
-    });
-    const map = new Map<
-      string,
-      { count: number; lat?: number; lng?: number }
-    >();
-    rows.forEach((r) => {
-      const m = r.metadata as Record<string, unknown> | null;
-      const country = m?.country;
-      if (typeof country !== 'string' || !country.trim()) return;
-      const entry = map.get(country) ?? { count: 0 };
-      entry.count++;
-      if (entry.lat == null && typeof m?.lat === 'number') {
-        entry.lat = m.lat as number;
-        entry.lng = m.lng as number;
-      }
-      map.set(country, entry);
-    });
-    return [...map.entries()].map(([country, v]) => ({
-      country,
-      count: v.count,
-      lat: v.lat,
-      lng: v.lng,
-    }));
   }
 }

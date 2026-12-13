@@ -32,6 +32,13 @@ export interface SecurityEvent {
   createdAt: string;
 }
 
+export interface EventInvestigation {
+  event: SecurityEvent & {
+    alerts: (Alert & { incident: Incident | null })[];
+  };
+  related: SecurityEvent[];
+}
+
 export type AlertDisposition =
   | 'BENIGN'
   | 'FALSE_POSITIVE'
@@ -67,6 +74,19 @@ export interface AlertDetail extends Alert {
   comments: AlertComment[];
 }
 
+export interface IncidentComment {
+  id: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface UserSummary {
+  id: string;
+  email: string;
+  role: 'ADMIN' | 'ANALYST' | 'VIEWER';
+}
+
 export interface Incident {
   id: string;
   title: string;
@@ -74,8 +94,37 @@ export interface Incident {
   status: string;
   priority: Severity;
   assignedTo: string | null;
+  assignee?: UserSummary | null;
+  _count?: { alerts: number; comments: number };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface IncidentDetail extends Incident {
+  alerts: Alert[];
+  comments: IncidentComment[];
+}
+
+export interface DetectionRule {
+  id: string;
+  name: string;
+  eventType: string;
+  threshold: number;
+  windowSeconds: number;
+  severity: Severity;
+  enabled: boolean;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actorEmail: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  details: string | null;
+  createdAt: string;
 }
 
 export interface Application {
@@ -96,6 +145,7 @@ export interface Overview {
     failedLogins24h: number;
     applications: number;
     incidents: number;
+    openIncidents: number;
     users: number;
   };
   alerts: {
@@ -109,7 +159,7 @@ export interface Overview {
     mediumOpen: number;
   };
   recentAlerts: Alert[];
+  topIps: { ip: string; count: number }[];
   eventTypes: { type: string; count: number }[];
   logSources: { hours: string[]; series: { name: string; data: number[] }[] };
-  geo: { country: string; count: number; lat?: number; lng?: number }[];
 }

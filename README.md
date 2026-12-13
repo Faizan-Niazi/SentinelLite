@@ -1,106 +1,54 @@
-# SIEM Platform
+# SentinelLite — SIEM & Incident Response Platform
 
-A lightweight, centralized **Security Information and Event Management** platform.
-Web applications send security events to the SIEM via a REST API. The SIEM
-collects, normalizes, stores, and analyzes events, generates alerts, and exposes
-a modern SOC dashboard for investigation.
+**SentinelLite** is a full-stack Security Information and Event Management (SIEM) and incident response platform built with **Next.js (TypeScript)**, **NestJS**, and **PostgreSQL (Prisma)** — packaged to run completely in Docker.
 
-> Portfolio project intended to resemble a lightweight commercial SIEM.
+*(Adapted and simplified from [Miraku17/siem](https://github.com/Miraku17/siem) for semester project submission.)*
 
 ---
 
-## Architecture
+## Features
+1. **Authentication & RBAC:** JWT login with `ADMIN`, `ANALYST`, and `VIEWER` roles enforced by NestJS guards.
+2. **Log Ingestion API:** `POST /api/v1/logs` (and `/api/v1/events`) authenticated via per-application API keys (`x-api-key`).
+3. **Log Explorer:** Search and filter security events by event type, application, severity, email, or IP address.
+4. **Detection Rules Management:** Admins create, enable/disable, or delete threshold rules (event type, threshold, time window, severity).
+5. **Rule Engine & Deduplication:** Evaluates incoming logs against built-in and dynamic rules, preventing duplicate open alerts per rule + IP.
+6. **Alert Management:** View alerts, triage disposition, acknowledge/resolve, add comments, or escalate to an incident.
+7. **Incident Management & Notes:** Create incidents, assign analysts, update status (`OPEN`, `INVESTIGATING`, `CONTAINED`, `RESOLVED`, `CLOSED`), and post investigation comments.
+8. **Audit Log:** Records administrative and analyst actions.
+9. **SOC Dashboard:** 24h event volume chart, severity breakdown, top source IPs, open incidents count, and recent alerts.
+10. **Fake Log Generator:** `scripts/simulate-attack.mjs` simulates brute-force login, privilege escalation, and bulk export events for live demos.
 
-```
-        Web Applications (Velocity Pickleball, Bedrock360, POS, ...)
-                              │  HTTPS REST API (API Key)
-                              ▼
-                   ┌────────────────────────┐
-                   │  Event Ingestion API   │  (NestJS)
-                   └────────────────────────┘
-                    │                    │
-          Event Normalizer        Detection Engine
-                    │                    │
-                    └─────────┬──────────┘
-                              ▼
-                       PostgreSQL (Prisma)
-                              ▼
-                       Next.js Dashboard
-```
+---
 
-## Tech Stack
-
-| Layer     | Technology                                                  |
-| --------- | ----------------------------------------------------------- |
-| Frontend  | Next.js, TypeScript, Tailwind CSS, shadcn/ui, React Query, Apache ECharts |
-| Backend   | NestJS, TypeScript                                          |
-| Database  | PostgreSQL + Prisma ORM                                     |
-| Cache     | Redis (optional)                                           |
-| Queue     | BullMQ (optional)                                          |
-| Auth      | JWT (dashboard users) + API Keys (applications)            |
-
-## Monorepo Layout
-
-```
-siem-platform/
-├── apps/
-│   ├── api/          NestJS ingestion API + detection engine
-│   └── web/          Next.js SOC dashboard
-├── packages/
-│   └── sdk/          TypeScript client SDK (applications call this)
-├── docker-compose.yml   Postgres + Redis for local dev
-└── .env.example
-```
-
-## Getting Started
+## Quick Start (Docker)
 
 ```bash
-# 1. Start infrastructure (Postgres + Redis)
-docker compose up -d
-
-# 2. API
-cd apps/api
-cp ../../.env.example .env
-npm install
-npx prisma migrate dev
-npm run start:dev        # http://localhost:4000
-
-# 3. Web dashboard
-cd apps/web
-npm install
-npm run dev              # http://localhost:3000
+docker compose up --build -d
 ```
 
-## Event Ingestion
+- **Web Dashboard:** http://localhost:3000
+- **API Base URL:** http://localhost:4000/api/v1
 
-```http
-POST /api/v1/events
-Authorization: Bearer sk_live_xxxxxxxxxxxxxx
-Content-Type: application/json
+### Default Seeded Accounts
+Password for all demo accounts: `Sentinel@123` (or `SEED_ADMIN_PASSWORD` if overridden).
 
-{
-  "application": "velocity-pickleball",
-  "event": "LOGIN_FAILED",
-  "severity": "LOW",
-  "timestamp": "2026-07-13T15:10:00Z",
-  "userId": "usr_123",
-  "email": "john@example.com",
-  "ip": "203.177.0.1",
-  "endpoint": "/login",
-  "method": "POST",
-  "statusCode": 401,
-  "userAgent": "Chrome",
-  "metadata": { "device": "Windows", "country": "Philippines" }
-}
+| Role | Email |
+|---|---|
+| `ADMIN` | `admin@sentinellite.local` |
+| `ANALYST` | `analyst@sentinellite.local` |
+| `VIEWER` | `viewer@sentinellite.local` |
+
+To view the generated API keys for `Demo Web App` and `Auth Gateway` on first seed:
+```bash
+docker compose logs api
 ```
 
-## Roadmap
+---
 
-- [ ] Event ingestion + normalization
-- [ ] Detection engine (rule-based)
-- [ ] Alerts & incidents
-- [ ] Dashboard (overview, apps, alerts, incidents, events, investigation)
-- [ ] Search DSL (`event:LOGIN_FAILED ip:1.2.3.4 severity:HIGH`)
-- [ ] SDK
-- [ ] Integrations: VirusTotal, AbuseIPDB, MaxMind GeoLite2, Slack/Discord/Email
-- [ ] MITRE ATT&CK mapping, IOC management, Sigma rules, user risk scoring
+## Live Attack Simulation (Demo)
+
+Copy an API key from `docker compose logs api` (or register a new application in the **Applications** page), then run:
+
+```bash
+SIEM_API_KEY=sk_live_your_key_here node scripts/simulate-attack.mjs
+```

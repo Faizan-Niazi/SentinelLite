@@ -6,6 +6,7 @@ import {
   CHART_INK,
   CHART_SURFACE,
   CHART_GRID,
+  CHART_TEXT,
 } from './base';
 
 export function LogSourcesArea({
@@ -32,8 +33,8 @@ export function LogSourcesArea({
     tooltip: {
       trigger: 'axis',
       backgroundColor: CHART_SURFACE,
-      borderColor: 'rgba(139,147,167,0.2)',
-      textStyle: { color: '#e5e7eb' },
+      borderColor: 'rgba(9,9,11,0.1)',
+      textStyle: { color: CHART_TEXT },
     },
     legend: {
       top: 0,

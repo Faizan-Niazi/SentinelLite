@@ -15,10 +15,11 @@ export const CHART_PALETTE = [
   '#94a3b8',
 ];
 
-// Token-ish colors read off the dark theme so charts match the console.
-export const CHART_INK = '#8b93a7';
-export const CHART_SURFACE = '#12161f';
-export const CHART_GRID = 'rgba(139,147,167,0.12)';
+// Token-ish colors read off the clean light theme so charts match the console.
+export const CHART_TEXT = '#09090b';
+export const CHART_INK = '#71717a';
+export const CHART_SURFACE = '#ffffff';
+export const CHART_GRID = 'rgba(9,9,11,0.06)';
 
 export function EChart({
   option,

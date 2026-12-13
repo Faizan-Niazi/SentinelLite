@@ -1,99 +1,68 @@
-import { AlertCircle } from 'lucide-react';
+'use client';
+
+import { Skeleton } from '@/components/ui/skeleton';
 import type { Overview } from '@/lib/types';
-import { cn } from '@/lib/utils';
 
-function Pill({ text }: { text: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1 text-xs font-medium text-white/90">
-      <AlertCircle className="h-3.5 w-3.5" />
-      {text}
-    </span>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  pill,
-  className,
-  muted,
-  loading,
-}: {
-  label: string;
-  value: number;
-  pill?: string;
-  className: string;
-  muted?: boolean;
-  loading?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col justify-between gap-4 rounded-xl border p-4',
-        className,
-      )}
-    >
-      <div className="flex items-start justify-between">
-        <span
-          className={cn(
-            'text-sm font-medium',
-            muted ? 'text-muted-foreground' : 'text-white/90',
-          )}
-        >
-          {label}
-        </span>
-        {pill && value > 0 && <Pill text={pill} />}
-      </div>
-      <div
-        className={cn(
-          'text-3xl font-semibold tabular-nums',
-          muted ? 'text-foreground' : 'text-white',
-        )}
-      >
-        {loading ? '—' : value.toLocaleString()}
-      </div>
-    </div>
-  );
-}
-
-export function SeverityCards({
-  alerts,
-  loading,
-}: {
+interface Props {
   alerts?: Overview['alerts'];
-  loading?: boolean;
-}) {
-  const a = alerts;
+  loading: boolean;
+}
+
+const TILES = [
+  {
+    key: 'total' as const,
+    label: 'Total Alerts',
+    sub: (a: Overview['alerts']) => `all severities`,
+    bar: 'bg-primary',
+    text: 'text-foreground',
+  },
+  {
+    key: 'critical' as const,
+    label: 'Critical',
+    sub: (a: Overview['alerts']) => `${a.criticalOpen} open`,
+    bar: 'bg-severity-critical',
+    text: 'text-severity-critical',
+  },
+  {
+    key: 'high' as const,
+    label: 'High',
+    sub: (a: Overview['alerts']) => `${a.highOpen} open`,
+    bar: 'bg-severity-high',
+    text: 'text-severity-high',
+  },
+  {
+    key: 'medium' as const,
+    label: 'Medium',
+    sub: (a: Overview['alerts']) => `${a.mediumOpen} open`,
+    bar: 'bg-severity-medium',
+    text: 'text-severity-medium',
+  },
+];
+
+export function SeverityCards({ alerts, loading }: Props) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Tile
-        label="Total alerts"
-        value={a?.total ?? 0}
-        muted
-        loading={loading}
-        className="border-border bg-card"
-      />
-      <Tile
-        label="Critical alerts"
-        value={a?.critical ?? 0}
-        pill={`${a?.criticalOpen ?? 0} need immediate action`}
-        loading={loading}
-        className="border-red-950 bg-gradient-to-br from-red-950 to-[#2a0a0b]"
-      />
-      <Tile
-        label="High alerts"
-        value={a?.high ?? 0}
-        pill={`${a?.highOpen ?? 0} need immediate action`}
-        loading={loading}
-        className="border-red-800 bg-gradient-to-br from-red-700 to-red-800"
-      />
-      <Tile
-        label="Medium alerts"
-        value={a?.medium ?? 0}
-        pill={`${a?.mediumOpen ?? 0} need review`}
-        loading={loading}
-        className="border-amber-700 bg-gradient-to-br from-amber-600 to-orange-700"
-      />
+    <div className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+      {TILES.map(({ key, label, sub, bar, text }) => (
+        <div key={key} className="relative bg-card px-5 py-4">
+          {/* top color bar */}
+          <div className={`absolute inset-x-0 top-0 h-0.5 ${bar}`} />
+          <div className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+            {label}
+          </div>
+          {loading ? (
+            <Skeleton className="mt-3 h-7 w-12" />
+          ) : (
+            <>
+              <div className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${text}`}>
+                {alerts?.[key] ?? 0}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                {alerts ? sub(alerts) : '—'}
+              </div>
+            </>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

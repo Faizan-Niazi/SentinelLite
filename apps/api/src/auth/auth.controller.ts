@@ -20,4 +20,11 @@ export class AuthController {
   me(@Req() req: Request) {
     return (req as any).user;
   }
+
+  // List users for incident assignment.
+  @Get('users')
+  @UseGuards(JwtGuard)
+  users() {
+    return this.auth.listUsers();
+  }
 }

@@ -1,23 +1,54 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: siem-postgres
+    container_name: sentinellite-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: siem
       POSTGRES_PASSWORD: siem
-      POSTGRES_DB: siem
+      POSTGRES_DB: sentinellite
     ports:
       - "5432:5432"
     volumes:
-      - siem-pgdata:/var/lib/postgresql/data
+      - sentinellite-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siem -d sentinellite"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  redis:
-    image: redis:7-alpine
-    container_name: siem-redis
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: sentinellite-api
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://siem:siem@postgres:5432/sentinellite?schema=public
+      JWT_SECRET: sentinellite-dev-jwt-secret-change-me
+      PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Sentinel@123}
     ports:
-      - "6379:6379"
+      - "4000:4000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    container_name: sentinellite-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
 
 volumes:
-  siem-pgdata:
+  sentinellite-pgdata:

@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiKeyGuard } from '../auth/api-key.guard';
 import { JwtGuard } from '../auth/jwt.guard';
 import { EventsService } from './events.service';
 import { IngestEventDto } from './dto/ingest-event.dto';
 
-@Controller('events')
+@Controller(['events', 'logs'])
 export class EventsController {
   constructor(private readonly events: EventsService) {}
 
@@ -30,5 +30,12 @@ export class EventsController {
   @UseGuards(JwtGuard)
   async facets() {
     return this.events.facets();
+  }
+
+  // Single event + correlated timeline.
+  @Get(':id')
+  @UseGuards(JwtGuard)
+  async findOne(@Param('id') id: string) {
+    return this.events.findOne(id);
   }
 }
