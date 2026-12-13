@@ -21,3 +21,13 @@ apps/api/prisma/migrations/dev.db*
 coverage/
 .turbo/
 *.tsbuildinfo
+
+# Kiro IDE — AI agent configs, not needed to run the project
+.agents/
+.context/
+.kiro/
+
+# Internal dev docs — not needed to run the project
+COMPLETION_REPORT.md
+FIX_PLAN.md
+KNOWLEDGE_GRAPH.md
