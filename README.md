@@ -6,6 +6,19 @@
 
 ---
 
+## Screenshots
+
+### SOC War-Room Overview
+![SentinelLite SOC War-Room Overview](docs/screenshots/dashboard-overview.png)
+
+### Split-Pane Event Explorer & Forensic Inspector
+![SentinelLite Event Explorer](docs/screenshots/event-explorer.png)
+
+### 5-Column Incident Response Kanban Board
+![SentinelLite Incidents Kanban](docs/screenshots/incidents-kanban.png)
+
+---
+
 ## Features
 1. **Authentication & RBAC:** JWT login with `ADMIN`, `ANALYST`, and `VIEWER` roles enforced by NestJS guards.
 2. **Log Ingestion API:** `POST /api/v1/logs` (and `/api/v1/events`) authenticated via per-application API keys (`x-api-key`).
