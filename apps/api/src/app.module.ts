@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module';
 import { OverviewModule } from './overview/overview.module';
 import { AuditModule } from './audit/audit.module';
 import { RulesModule } from './rules/rules.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { RulesModule } from './rules/rules.module';
     AlertsModule,
     IncidentsModule,
     OverviewModule,
+    AiModule,
   ],
 })
 export class AppModule {}

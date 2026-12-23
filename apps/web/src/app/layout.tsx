@@ -1,23 +1,42 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { AppShell } from '@/components/app-shell';
 
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-sans',
+const fontDisplay = localFont({
+  src: '../fonts/SpaceGrotesk-Variable.ttf',
+  weight: '300 700',
+  style: 'normal',
+  variable: '--font-display',
+  display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
+const fontSans = localFont({
+  src: '../fonts/PlusJakartaSans-Variable.ttf',
+  weight: '200 800',
+  style: 'normal',
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const fontMono = localFont({
+  src: [
+    { path: '../fonts/FiraCode-Regular.ttf', weight: '400', style: 'normal' },
+    { path: '../fonts/FiraCode-Medium.ttf', weight: '500', style: 'normal' },
+    { path: '../fonts/FiraCode-SemiBold.ttf', weight: '600', style: 'normal' },
+    { path: '../fonts/FiraCode-Bold.ttf', weight: '700', style: 'normal' },
+  ],
   variable: '--font-mono',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'SentinelLite · SOC Dashboard',
-  description: 'SIEM & Incident Response Platform',
+  title: 'SentinelLite · SOC Command Cockpit',
+  description: 'Tactical SIEM & Incident Response Platform',
 };
+
+const ANTI_FLASH_SCRIPT = `(function(){try{var t=localStorage.getItem('siem_theme_v2');if(t==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 export default function RootLayout({
   children,
@@ -25,8 +44,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`dark ${fontDisplay.variable} ${fontSans.variable} ${fontMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ANTI_FLASH_SCRIPT }} />
+      </head>
+      <body className="font-sans antialiased bg-background text-foreground">
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>

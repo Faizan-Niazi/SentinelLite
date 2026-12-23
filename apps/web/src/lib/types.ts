@@ -1,5 +1,7 @@
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
+export type UserRole = 'ADMIN' | 'ANALYST' | 'VIEWER';
+
 // Server-side pagination envelope (e.g. GET /events).
 export interface Paginated<T> {
   items: T[];
@@ -84,7 +86,54 @@ export interface IncidentComment {
 export interface UserSummary {
   id: string;
   email: string;
-  role: 'ADMIN' | 'ANALYST' | 'VIEWER';
+  role: UserRole;
+  mfaEnabled?: boolean;
+}
+
+export interface UserProfile extends UserSummary {
+  mfaEnabled: boolean;
+  backupCodesRemaining: number;
+  lastLoginAt: string | null;
+  lastLoginIp: string | null;
+  createdAt: string;
+}
+
+export interface LoginResult {
+  mfaRequired: boolean;
+  mfaTicket?: string;
+  token?: string;
+  sessionId?: string;
+  user: UserSummary;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpauthUrl: string;
+  qrSvg: string;
+}
+
+export interface UserSessionItem {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  mfaEnabled: boolean;
+  failedLoginAttempts: number;
+  lockedUntil: string | null;
+  lastLoginAt: string | null;
+  lastLoginIp: string | null;
+  createdAt: string;
+  activeSessions: number;
 }
 
 export interface Incident {

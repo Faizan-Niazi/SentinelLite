@@ -1,12 +1,13 @@
 'use client';
 
-import { EChart, CHART_PALETTE, CHART_INK, CHART_SURFACE, CHART_TEXT } from './base';
+import { EChart, useChartTheme } from './base';
 
 export function AlertTypesDonut({
   data,
 }: {
   data: { type: string; count: number }[];
 }) {
+  const colors = useChartTheme();
   const total = data.reduce((s, d) => s + d.count, 0);
 
   if (total === 0) {
@@ -18,12 +19,14 @@ export function AlertTypesDonut({
   }
 
   const option = {
-    color: CHART_PALETTE,
+    backgroundColor: 'transparent',
+    color: colors.palette,
     tooltip: {
       trigger: 'item',
-      backgroundColor: CHART_SURFACE,
-      borderColor: 'rgba(9,9,11,0.1)',
-      textStyle: { color: CHART_TEXT },
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      textStyle: { color: colors.text, fontSize: 12 },
       formatter: '{b}: {c} ({d}%)',
     },
     legend: {
@@ -32,26 +35,26 @@ export function AlertTypesDonut({
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: { color: CHART_INK, fontSize: 11 },
+      textStyle: { color: colors.ink, fontSize: 11 },
     },
     title: {
       text: total.toLocaleString(),
       subtext: 'Total events',
       left: 'center',
-      top: '30%',
-      textStyle: { color: CHART_TEXT, fontSize: 24, fontWeight: 600 },
-      subtextStyle: { color: CHART_INK, fontSize: 11 },
+      top: '31%',
+      textStyle: { color: colors.text, fontSize: 24, fontWeight: 700 },
+      subtextStyle: { color: colors.ink, fontSize: 11 },
     },
     series: [
       {
         type: 'pie',
-        radius: ['52%', '72%'],
+        radius: ['54%', '74%'],
         center: ['50%', '40%'],
         avoidLabelOverlap: true,
         label: { show: false },
         labelLine: { show: false },
         itemStyle: {
-          borderColor: CHART_SURFACE,
+          borderColor: colors.surface,
           borderWidth: 2,
           borderRadius: 3,
         },

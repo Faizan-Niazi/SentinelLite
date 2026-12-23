@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Severity } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { DetectionService } from '../detection/detection.service';
@@ -13,6 +13,20 @@ export class EventsService {
 
   // Normalize + persist an incoming event, then hand it to the detection engine.
   async ingest(dto: IngestEventDto, applicationId: string) {
+    if (dto.ip) {
+      const blocked = await this.prisma.blockedIp.findFirst({
+        where: {
+          ipAddress: dto.ip.trim(),
+          releasedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+        select: { id: true, reason: true },
+      });
+      if (blocked) {
+        throw new ForbiddenException(`IP address ${dto.ip} is blocked by Sentinel SOAR`);
+      }
+    }
+
     const metadata: Record<string, unknown> = { ...(dto.metadata ?? {}) };
 
     const event = await this.prisma.securityEvent.create({

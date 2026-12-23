@@ -3,8 +3,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { ApiKeyGuard } from './api-key.guard';
 import { JwtGuard } from './jwt.guard';
 import { RolesGuard } from './roles.guard';
+import { AuthRateLimitGuard } from './rate-limit.guard';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { UsersController } from './users.controller';
 import { requireJwtSecret } from './jwt-secret';
 
 @Module({
@@ -18,8 +20,8 @@ import { requireJwtSecret } from './jwt-secret';
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [ApiKeyGuard, JwtGuard, RolesGuard, AuthService],
+  controllers: [AuthController, UsersController],
+  providers: [ApiKeyGuard, JwtGuard, RolesGuard, AuthRateLimitGuard, AuthService],
   exports: [ApiKeyGuard, JwtGuard, RolesGuard, JwtModule],
 })
 export class AuthModule {}

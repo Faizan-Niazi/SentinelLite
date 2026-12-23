@@ -208,13 +208,68 @@ model AuditLog {
 }
 
 model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  password  String // hashed
-  role      UserRole   @default(ANALYST)
-  createdAt DateTime   @default(now())
+  id                        String        @id @default(cuid())
+  email                     String        @unique
+  password                  String // hashed
+  role                      UserRole      @default(ANALYST)
+  mfaEnabled                Boolean       @default(false)
+  mfaSecretEncrypted        String?
+  mfaPendingSecretEncrypted String?
+  mfaBackupCodes            String[]      @default([])
+  failedLoginAttempts       Int           @default(0)
+  lockedUntil               DateTime?
+  lastLoginAt               DateTime?
+  lastLoginIp               String?
+  isActive                  Boolean       @default(true)
+  createdAt                 DateTime      @default(now())
 
   incidents Incident[]
+  sessions  UserSession[]
 
   @@map("users")
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  jti        String    @unique
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("user_sessions")
+}
+
+model AiConfig {
+  id                    String   @id @default("default")
+  mode                  String   @default("COPILOT") // COPILOT | SEMI_AUTO | AUTONOMOUS
+  privacyMode           String   @default("TOKENIZED_CLOUD") // TOKENIZED_CLOUD | LOCAL_ONLY
+  geminiApiKeyEncrypted String?
+  model                 String   @default("gemini-2.5-flash")
+  autoBlockTtlMinutes   Int      @default(60)
+  confidenceThreshold   Int      @default(90)
+  updatedBy             String?
+  updatedAt             DateTime @updatedAt
+
+  @@map("ai_config")
+}
+
+model BlockedIp {
+  id         String    @id @default(cuid())
+  ipAddress  String    @unique
+  reason     String
+  source     String    @default("MANUAL") // MANUAL | AI_SOAR
+  expiresAt  DateTime?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  releasedAt DateTime?
+
+  @@index([releasedAt, expiresAt])
+  @@map("blocked_ips")
 }

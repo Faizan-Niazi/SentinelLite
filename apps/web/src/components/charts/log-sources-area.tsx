@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  EChart,
-  CHART_PALETTE,
-  CHART_INK,
-  CHART_SURFACE,
-  CHART_GRID,
-  CHART_TEXT,
-} from './base';
+import { EChart, useChartTheme } from './base';
 
 export function LogSourcesArea({
   hours,
@@ -16,6 +9,8 @@ export function LogSourcesArea({
   hours: string[];
   series: { name: string; data: number[] }[];
 }) {
+  const colors = useChartTheme();
+
   if (series.length === 0) {
     return (
       <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">
@@ -29,12 +24,17 @@ export function LogSourcesArea({
   );
 
   const option = {
-    color: CHART_PALETTE,
+    backgroundColor: 'transparent',
+    color: colors.palette,
     tooltip: {
       trigger: 'axis',
-      backgroundColor: CHART_SURFACE,
-      borderColor: 'rgba(9,9,11,0.1)',
-      textStyle: { color: CHART_TEXT },
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      textStyle: { color: colors.text, fontSize: 12 },
+      axisPointer: {
+        lineStyle: { color: colors.border, width: 1, type: 'dashed' },
+      },
     },
     legend: {
       top: 0,
@@ -42,21 +42,21 @@ export function LogSourcesArea({
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: { color: CHART_INK, fontSize: 11 },
+      textStyle: { color: colors.ink, fontSize: 11 },
     },
     grid: { left: 36, right: 12, top: 36, bottom: 28 },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: labels,
-      axisLine: { lineStyle: { color: CHART_GRID } },
-      axisLabel: { color: CHART_INK, fontSize: 10, interval: 5 },
+      axisLine: { lineStyle: { color: colors.grid } },
+      axisLabel: { color: colors.ink, fontSize: 10, interval: 5 },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: CHART_GRID } },
-      axisLabel: { color: CHART_INK, fontSize: 10 },
+      splitLine: { lineStyle: { color: colors.grid } },
+      axisLabel: { color: colors.ink, fontSize: 10 },
     },
     series: series.map((s) => ({
       name: s.name,
@@ -65,7 +65,7 @@ export function LogSourcesArea({
       smooth: true,
       showSymbol: false,
       lineStyle: { width: 2 },
-      areaStyle: { opacity: 0.22 },
+      areaStyle: { opacity: colors.isDark ? 0.2 : 0.16 },
       emphasis: { focus: 'series' },
       data: s.data,
     })),
