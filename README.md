@@ -11,11 +11,16 @@
 ### SOC War-Room Overview
 ![SentinelLite SOC War-Room Overview](docs/screenshots/dashboard-overview.png)
 
+### Sentinel AI Command & SOAR (Reversible PII Tokenization)
+![SentinelLite Sentinel AI Command](docs/screenshots/sentinel-ai.png)
+
 ### Split-Pane Event Explorer & Forensic Inspector
 ![SentinelLite Event Explorer](docs/screenshots/event-explorer.png)
 
 ### 5-Column Incident Response Kanban Board
 ![SentinelLite Incidents Kanban](docs/screenshots/incidents-kanban.png)
+
+> All page screenshots (Login, Light Mode, Alerts Workbench, Detection Rules, Applications Pipeline, Audit Trail, Security & MFA Vault, Team & Access IAM) are available in [`docs/screenshots/`](docs/screenshots/).
 
 ---
 
