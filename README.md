@@ -25,16 +25,29 @@
 ---
 
 ## Features
-1. **Authentication & RBAC:** JWT login with `ADMIN`, `ANALYST`, and `VIEWER` roles enforced by NestJS guards.
-2. **Log Ingestion API:** `POST /api/v1/logs` (and `/api/v1/events`) authenticated via per-application API keys (`x-api-key`).
-3. **Log Explorer:** Search and filter security events by event type, application, severity, email, or IP address.
-4. **Detection Rules Management:** Admins create, enable/disable, or delete threshold rules (event type, threshold, time window, severity).
-5. **Rule Engine & Deduplication:** Evaluates incoming logs against built-in and dynamic rules, preventing duplicate open alerts per rule + IP.
-6. **Alert Management:** View alerts, triage disposition, acknowledge/resolve, add comments, or escalate to an incident.
-7. **Incident Management & Notes:** Create incidents, assign analysts, update status (`OPEN`, `INVESTIGATING`, `CONTAINED`, `RESOLVED`, `CLOSED`), and post investigation comments.
-8. **Audit Log:** Records administrative and analyst actions.
-9. **SOC Dashboard:** 24h event volume chart, severity breakdown, top source IPs, open incidents count, and recent alerts.
-10. **Fake Log Generator:** `scripts/simulate-attack.mjs` simulates brute-force login, privilege escalation, and bulk export events for live demos.
+
+### Sentinel AI & Autonomous SOAR (`/ai`)
+- **Zero-Trust Reversible Pseudonymization:** Strips secrets/JWTs/`sk_live_` keys (`[REDACTED_SECRET]`) and swaps emails & IPs for per-request tokens (`ACTOR_01`, `EXT_IP_01`, `INT_IP_01`) before calling Gemini, then re-hydrates real values on return so the LLM sees exact attack patterns with zero raw PII leakage.
+- **Hybrid Privacy Modes:** `TOKENIZED_CLOUD` (Gemini with AES-256-GCM encrypted API key vault) and `LOCAL_ONLY` heuristic fallback for air-gapped/offline demos.
+- **3 Autonomy Modes:** `COPILOT` (suggest only), `SEMI_AUTO`, and `AUTONOMOUS` (auto-blocks high-confidence external attacker IPs with TTL expiry and private/caller IP safety guardrails).
+- **Natural-Language Detection Rule Builder:** Converts plain-English threat descriptions into deployable threshold rules.
+- **Enforced SOAR Blocklist:** Active blocked IPs are rejected directly at `POST /api/v1/logs` with `403 Forbidden`.
+
+### Authentication, TOTP MFA & IAM Hardening (`/login`, `/security`, `/users`)
+- **Strict RBAC:** JWT login with `ADMIN`, `ANALYST`, and `VIEWER` roles enforced by NestJS `JwtGuard` + `RolesGuard` (`403` on unauthorized writes).
+- **RFC 6238 TOTP MFA:** Pure-TypeScript SVG QR enrollment, AES-256-GCM encrypted secrets, 8 single-use hashed backup recovery codes, and 2-step login verification (`mfa_challenge` tokens rejected on API routes).
+- **Session & Brute-Force Protection:** Per-device `jti` session tracking & instant revocation, sliding-window IP rate limiting (`429`), 5-strike account lockout (`423`), strong password policy, and HTTP security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`).
+- **Admin IAM Directory (`/users`):** Provision operators, switch roles, unlock locked accounts, reset MFA, and activate/deactivate users (with self-lockout protection).
+
+### Tactical SOC Operations Console
+- **War-Room Overview (`/`):** SVG Command Readiness gauge, MITRE ATT&CK kill-chain matrix, 24h telemetry stream, event classification donut, hostile source IP radar, and live detection triage stream.
+- **Split-Pane Workbenches (`/events`, `/alerts`):** 24-bar stream activity strip, independently scrolling forensic inspector, raw JSON copy, IP pivoting, segmented alert pipeline ribbon, and rapid triage panel.
+- **5-Column Incident Kanban (`/incidents`):** `OPEN` → `INVESTIGATING` → `CONTAINED` → `RESOLVED` → `CLOSED` board with 1-click stage advancement, Table switcher, linked alerts, and analyst notes.
+- **Detection Rules Studio (`/rules`):** 4 core correlation signatures (`auth.brute_force`, `auth.brute_force_success`, `authz.privilege_escalation`, `data.mass_export`) + dynamic sliding-window threshold rules with deduplication and quick presets.
+- **Applications & Ingestion (`/applications`):** Per-app `sk_live_` API keys (SHA-256 hashed at rest), key rotation, and tabbed `cURL` / `Node.js` / `Python` SDK snippets.
+- **Forensic Audit Trail (`/audit`):** Immutable log of auth, MFA, alert, incident, rule, IAM, and AI/SOAR actions with category filter chips and full detail drawer.
+- **Command Cockpit UI:** Local offline-safe `Space Grotesk` + `Plus Jakarta Sans` + `Fira Code` fonts, dark-first obsidian/cyan theme with Light toggle, collapsible sidebar dock, `Ctrl+K` command palette, and live `10s / 30s` polling.
+- **Attack Simulator:** `scripts/simulate-attack.mjs` simulates built-in attacks, catalog events, and dynamic rules for live demos.
 
 ---
 
